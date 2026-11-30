@@ -22,6 +22,16 @@
     h1 {
       line-height: 1.2;
     }
+
+    button {
+      border: 0;
+      border-radius: 0.5rem;
+      padding: 0.65rem 1rem;
+      background: #216045;
+      color: white;
+      font: inherit;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
@@ -37,6 +47,68 @@
       <h2>5 週後我要做到</h2>
       <p>熟練五十音，能簡單自我介紹</p>
     </section>
+
+    <section>
+      <h2>打卡紀錄</h2>
+      <button type="button" id="check-in">今天練習完成</button>
+      <p id="check-in-message" role="status"></p>
+      <ul id="check-in-dates"></ul>
+    </section>
   </main>
+  <script>
+    const storageKey = 'design-learning-log:practice-dates';
+    const dateList = document.querySelector('#check-in-dates');
+    const message = document.querySelector('#check-in-message');
+    const savedDates = new Set();
+
+    try {
+      const storedDates = JSON.parse(localStorage.getItem(storageKey) || '[]');
+      if (Array.isArray(storedDates)) {
+        for (const date of storedDates) {
+          if (typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
+            savedDates.add(date);
+          }
+        }
+      }
+    } catch {
+      // The button still records dates on the page when storage is unavailable.
+    }
+
+    function showDates() {
+      const items = [...savedDates].sort().reverse().map((date) => {
+        const item = document.createElement('li');
+        const time = document.createElement('time');
+        time.dateTime = date;
+        time.textContent = date;
+        item.append(time);
+        return item;
+      });
+      dateList.replaceChildren(...items);
+    }
+
+    showDates();
+
+    document.querySelector('#check-in').addEventListener('click', () => {
+      const now = new Date();
+      const month = String(now.getMonth() + 1).padStart(2, '0');
+      const day = String(now.getDate()).padStart(2, '0');
+      const today = now.getFullYear() + '-' + month + '-' + day;
+
+      if (savedDates.has(today)) {
+        message.textContent = '今天已經打卡了。';
+        return;
+      }
+
+      savedDates.add(today);
+      showDates();
+
+      try {
+        localStorage.setItem(storageKey, JSON.stringify([...savedDates]));
+        message.textContent = '已記下今天的練習。';
+      } catch {
+        message.textContent = '已在頁面上記下今天的練習，重新整理後會清除。';
+      }
+    });
+  </script>
 </body>
 </html>
