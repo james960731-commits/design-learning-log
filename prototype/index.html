@@ -36,6 +36,79 @@
       font-size: clamp(1.75rem, 5vw, 2.75rem);
       line-height: 1.2;
     }
+
+    .practice {
+      margin-top: 1.5rem;
+      padding: clamp(1rem, 5vw, 1.75rem);
+      border: 1px solid #c3d5cd;
+      border-radius: 1rem;
+      background: #fff;
+    }
+
+    h2,
+    .instructions {
+      margin: 0 0 1rem;
+    }
+
+    .prompt {
+      padding: 0.75rem;
+      border-radius: 0.65rem;
+      background: #e8f1e9;
+    }
+
+    .prompt strong {
+      font-size: 1.5rem;
+    }
+
+    .answers {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(3.5rem, 1fr));
+      gap: 0.5rem;
+    }
+
+    button {
+      min-height: 3rem;
+      border: 1px solid #538577;
+      border-radius: 0.5rem;
+      background: #fff;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    button:focus-visible {
+      outline: 3px solid #835512;
+      outline-offset: 3px;
+    }
+
+    button:disabled {
+      cursor: default;
+    }
+
+    .answers button {
+      font-size: 1.5rem;
+    }
+
+    .answers button[data-result="correct"],
+    .advance {
+      background: #18574a;
+      color: #fff;
+    }
+
+    .answers button[data-result="retry"] {
+      background: #faeee3;
+      border-color: #94512a;
+    }
+
+    .feedback {
+      min-height: 1.55em;
+      margin: 0.9rem 0 0;
+    }
+
+    .advance {
+      margin-top: 0.75rem;
+      padding: 0.3rem 1rem;
+    }
   </style>
 </head>
 <body>
@@ -43,6 +116,84 @@
     <header>
       <h1>日文五十音｜第一次練習</h1>
     </header>
+
+    <section class="practice" aria-labelledby="practice-heading">
+      <h2 id="practice-heading" tabindex="-1">片假名母音</h2>
+      <p id="instructions" class="instructions">先把讀音念出來，在紙上試寫，再選出你寫的片假名。</p>
+      <div id="question">
+        <p class="prompt">哪個片假名念作 <strong id="reading">a</strong>？</p>
+        <div class="answers" role="group" aria-label="選一個片假名">
+          <button type="button" lang="ja">ア</button>
+          <button type="button" lang="ja">ウ</button>
+          <button type="button" lang="ja">オ</button>
+          <button type="button" lang="ja">イ</button>
+          <button type="button" lang="ja">エ</button>
+        </div>
+      </div>
+      <p id="feedback" class="feedback" role="status"></p>
+      <button id="advance" class="advance" type="button" hidden>下一題</button>
+    </section>
   </main>
+  <script>
+    const questions = [
+      { reading: 'a', kana: 'ア' },
+      { reading: 'i', kana: 'イ' },
+      { reading: 'u', kana: 'ウ' },
+      { reading: 'e', kana: 'エ' },
+      { reading: 'o', kana: 'オ' }
+    ];
+    const heading = document.querySelector('#practice-heading');
+    const instructions = document.querySelector('#instructions');
+    const question = document.querySelector('#question');
+    const reading = document.querySelector('#reading');
+    const answers = document.querySelectorAll('.answers button');
+    const feedback = document.querySelector('#feedback');
+    const advance = document.querySelector('#advance');
+    let questionIndex = 0;
+
+    for (const answer of answers) {
+      answer.addEventListener('click', () => {
+        const current = questions[questionIndex];
+        if (answer.textContent !== current.kana) {
+          answer.dataset.result = 'retry';
+          feedback.textContent = '再試一次。選對後可以對照你剛寫的字。';
+          return;
+        }
+
+        answer.dataset.result = 'correct';
+        feedback.textContent = '答對了！' + current.kana + ' 念作 ' + current.reading + '。';
+        for (const option of answers) option.disabled = true;
+        advance.textContent = questionIndex === questions.length - 1 ? '完成練習' : '下一題';
+        advance.hidden = false;
+        advance.focus();
+      });
+    }
+
+    advance.addEventListener('click', () => {
+      if (questionIndex === questions.length) {
+        questionIndex = 0;
+      } else {
+        questionIndex += 1;
+      }
+
+      const finished = questionIndex === questions.length;
+      question.hidden = finished;
+      instructions.hidden = finished;
+      heading.textContent = finished ? '完成片假名母音練習' : '片假名母音';
+      feedback.textContent = finished ? '現在試著不看選項，把五個字再念一遍、寫一遍。' : '';
+      advance.hidden = !finished;
+      advance.textContent = finished ? '再練一次' : '下一題';
+
+      if (!finished) {
+        reading.textContent = questions[questionIndex].reading;
+        for (const answer of answers) {
+          delete answer.dataset.result;
+          answer.disabled = false;
+        }
+      }
+
+      heading.focus();
+    });
+  </script>
 </body>
 </html>
