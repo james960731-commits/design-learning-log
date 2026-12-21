@@ -130,6 +130,33 @@
       margin: 0.9rem 0 0;
     }
 
+    .stroke-guide {
+      margin-top: 1rem;
+      padding: 0.9rem;
+      border: 1px solid #c3d5cd;
+      border-radius: 0.65rem;
+      background: #f6f9f5;
+    }
+
+    .stroke-guide h3 {
+      margin: 0 0 0.5rem;
+    }
+
+    .stroke-guide canvas {
+      display: block;
+      width: min(100%, 11rem);
+      height: auto;
+      border-radius: 0.5rem;
+      background:
+        linear-gradient(90deg, transparent 49.5%, #e1e9e3 50%, transparent 50.5%),
+        linear-gradient(transparent 49.5%, #e1e9e3 50%, transparent 50.5%),
+        #fff;
+    }
+
+    .stroke-guide button {
+      padding: 0.25rem 0.9rem;
+    }
+
     .advance {
       margin-top: 0.75rem;
       padding: 0.3rem 1rem;
@@ -162,6 +189,12 @@
         </div>
       </div>
       <p id="feedback" class="feedback" role="status"></p>
+      <section id="stroke-guide" class="stroke-guide" aria-labelledby="stroke-title" hidden>
+        <h3 id="stroke-title" tabindex="-1">筆順示範</h3>
+        <canvas id="stroke-diagram" width="240" height="240" aria-hidden="true"></canvas>
+        <p id="stroke-description" role="status"></p>
+        <button id="stroke-next" type="button">看下一筆</button>
+      </section>
       <button id="advance" class="advance" type="button" hidden>下一題</button>
     </section>
   </main>
@@ -183,6 +216,32 @@
       { reading: 'e', kana: 'エ' },
       { reading: 'o', kana: 'オ' }
     ];
+    // The points run from the pen's starting position to its finishing position.
+    const strokes = {
+      ア: [
+        { points: [[21, 28], [81, 23], [76, 30], [62, 42]], hint: '從左往右寫橫畫，末端折向左下。' },
+        { points: [[52, 40], [49, 58], [43, 74], [32, 87]], hint: '從中間往下寫，再向左下撇出。' }
+      ],
+      イ: [
+        { points: [[72, 20], [63, 34], [49, 50], [34, 63], [22, 70]], hint: '從右上往左下撇。' },
+        { points: [[54, 47], [54, 64], [53, 88]], hint: '從撇畫中間附近起筆，往下寫直畫。' }
+      ],
+      ウ: [
+        { points: [[50, 14], [50, 30]], hint: '在上方中央寫一小筆，方向往下。' },
+        { points: [[25, 31], [26, 56]], hint: '在左側寫短直畫，方向往下。' },
+        { points: [[26, 36], [77, 32], [74, 47], [67, 63], [56, 77], [40, 88]], hint: '從左往右寫橫畫，再沿右側往左下彎撇。' }
+      ],
+      エ: [
+        { points: [[28, 31], [72, 28]], hint: '上方橫畫從左寫到右。' },
+        { points: [[50, 30], [49, 73]], hint: '從中間往下寫直畫。' },
+        { points: [[16, 74], [84, 71]], hint: '下方長橫從左寫到右。' }
+      ],
+      オ: [
+        { points: [[18, 36], [83, 32]], hint: '上方橫畫從左寫到右。' },
+        { points: [[56, 17], [56, 80], [55, 86], [46, 79]], hint: '從上往下寫直畫，末端向左上鉤。' },
+        { points: [[55, 37], [47, 50], [36, 62], [20, 75]], hint: '從橫直畫交會附近，往左下撇。' }
+      ]
+    };
     const heading = document.querySelector('#practice-heading');
     const instructions = document.querySelector('#instructions');
     const question = document.querySelector('#question');
@@ -196,7 +255,14 @@
     const pronunciation = document.querySelector('#pronunciation');
     const audioStatus = document.querySelector('#audio-status');
     const audioClips = JSON.parse(document.querySelector('#pronunciation-data').textContent);
+    const strokeGuide = document.querySelector('#stroke-guide');
+    const strokeTitle = document.querySelector('#stroke-title');
+    const strokeDescription = document.querySelector('#stroke-description');
+    const strokeNext = document.querySelector('#stroke-next');
+    const diagram = document.querySelector('#stroke-diagram');
+    const pen = diagram.getContext('2d');
     let questionIndex = 0;
+    let strokeIndex = 0;
 
     listen.addEventListener('click', async () => {
       const current = questions[questionIndex];
@@ -217,6 +283,46 @@
       progressLabel.textContent = '本輪完成 ' + completed + ' / ' + questions.length + ' 題';
     }
 
+    function drawStroke(points, color, width) {
+      pen.beginPath();
+      pen.moveTo(...points[0]);
+      for (const point of points.slice(1)) pen.lineTo(...point);
+      pen.strokeStyle = color;
+      pen.lineWidth = width;
+      pen.stroke();
+    }
+
+    function showStroke() {
+      const kana = questions[questionIndex].kana;
+      const sequence = strokes[kana];
+      const active = sequence[strokeIndex];
+      strokeTitle.textContent = kana + ' 的筆順示範';
+      strokeDescription.textContent = '第 ' + (strokeIndex + 1) + ' / ' + sequence.length + ' 筆。' + active.hint;
+      strokeNext.textContent = strokeIndex === sequence.length - 1 ? '從第一筆再看' : '看下一筆';
+
+      if (!pen) return;
+      pen.setTransform(2.4, 0, 0, 2.4, 0, 0);
+      pen.clearRect(0, 0, 100, 100);
+      pen.lineJoin = 'round';
+      pen.lineCap = 'round';
+      for (const [index, stroke] of sequence.entries()) {
+        drawStroke(stroke.points, index < strokeIndex ? '#647c73' : '#c4d5cd', 4);
+      }
+      drawStroke(active.points, '#18574a', 4);
+
+      const [x, y] = active.points.at(-1);
+      const [fromX, fromY] = active.points.at(-2);
+      const angle = Math.atan2(y - fromY, x - fromX);
+      const arrowPoint = (turn) => [x - 8 * Math.cos(angle + turn), y - 8 * Math.sin(angle + turn)];
+      drawStroke([arrowPoint(0.55), [x, y], arrowPoint(-0.55)], '#18574a', 2.5);
+    }
+
+    strokeNext.addEventListener('click', () => {
+      const count = strokes[questions[questionIndex].kana].length;
+      strokeIndex = (strokeIndex + 1) % count;
+      showStroke();
+    });
+
     for (const answer of answers) {
       answer.addEventListener('click', () => {
         const current = questions[questionIndex];
@@ -232,13 +338,17 @@
         for (const option of answers) option.disabled = true;
         advance.textContent = questionIndex === questions.length - 1 ? '完成練習' : '下一題';
         advance.hidden = false;
-        advance.focus();
+        strokeIndex = 0;
+        strokeGuide.hidden = false;
+        showStroke();
+        strokeTitle.focus();
       });
     }
 
     advance.addEventListener('click', () => {
       pronunciation.pause();
       audioStatus.textContent = '';
+      strokeGuide.hidden = true;
       if (questionIndex === questions.length) {
         questionIndex = 0;
         showProgress(0);
