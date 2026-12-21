@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>我的練習打卡頁</title>
+  <style>
+    body {
+      margin: 0;
+      background: #f6f5f0;
+      color: #23352d;
+      font-family: system-ui, sans-serif;
+      line-height: 1.6;
+    }
+
+    main {
+      max-width: 36rem;
+      margin: 3rem auto;
+      padding: 0 1.25rem;
+    }
+
+    h1 {
+      line-height: 1.2;
+    }
+
+    .practice {
+      padding: 1rem 1.25rem;
+      border: 1px solid #c8d5ca;
+      border-radius: 0.75rem;
+      background: #fff;
+    }
+
+    .practice h2 {
+      margin-top: 0;
+    }
+
+    .kana {
+      margin: 0.5rem 0;
+      font-size: 1.6rem;
+      letter-spacing: 0.12em;
+    }
+
+    .practice-topic {
+      display: block;
+      margin: 0.25rem 0 0.75rem;
+      padding: 0.4rem;
+      font: inherit;
+    }
+
+    button {
+      border: 0;
+      border-radius: 0.5rem;
+      padding: 0.65rem 1rem;
+      background: #216045;
+      color: white;
+      font: inherit;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>我的練習打卡頁</h1>
+
+    <section>
+      <h2>我想學</h2>
+      <p>日文</p>
+    </section>
+
+    <section>
+      <h2>5 週後我要做到</h2>
+      <p>熟練五十音，能簡單自我介紹</p>
+    </section>
+
+    <section class="practice" aria-labelledby="practice-title">
+      <h2 id="practice-title">第一課｜5 分鐘練片假名</h2>
+      <p class="kana" lang="ja">ア イ ウ エ オ</p>
+      <ol>
+        <li>看著這一排字，依序念 a、i、u、e、o，念兩遍。</li>
+        <li>把五個片假名各寫三遍，再遮住上面的字試寫一次。</li>
+        <li>翻開下方答案，對照你默寫的字。</li>
+      </ol>
+      <details>
+        <summary>查看對照答案</summary>
+        <p><span lang="ja">ア</span> a、<span lang="ja">イ</span> i、<span lang="ja">ウ</span> u、<span lang="ja">エ</span> e、<span lang="ja">オ</span> o</p>
+      </details>
+    </section>
+
+    <section>
+      <h2>打卡紀錄</h2>
+      <label for="practice-topic">今天練了什麼？</label>
+      <select class="practice-topic" id="practice-topic">
+        <option value="">選擇練習內容（選填）</option>
+        <option value="片假名">片假名</option>
+        <option value="平假名">平假名</option>
+        <option value="自我介紹">自我介紹</option>
+        <option value="其他">其他</option>
+      </select>
+      <button type="button" id="check-in">今天練習完成</button>
+      <p id="check-in-message" role="status"></p>
+      <ul id="check-in-dates"></ul>
+    </section>
+  </main>
+  <script>
+    const storageKey = 'design-learning-log:practice-dates';
+    const dateList = document.querySelector('#check-in-dates');
+    const message = document.querySelector('#check-in-message');
+    const topic = document.querySelector('#practice-topic');
+    const records = new Map();
+    const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+
+    function loadRecords() {
+      try {
+        const stored = JSON.parse(localStorage.getItem(storageKey) || '[]');
+        if (!Array.isArray(stored)) return;
+
+        for (const entry of stored) {
+          // Earlier versions stored the date as a string.
+          const date = typeof entry === 'string' ? entry : entry?.date;
+          if (typeof date !== 'string' || !datePattern.test(date)) continue;
+
+          const savedTopic = typeof entry?.topic === 'string' ? entry.topic : '';
+          records.set(date, savedTopic);
+        }
+      } catch {
+        // The button still records dates on the page when storage is unavailable.
+      }
+    }
+
+    function showDates() {
+      const items = [...records.keys()].sort().reverse().map((date) => {
+        const item = document.createElement('li');
+        const time = document.createElement('time');
+        time.dateTime = date;
+        time.textContent = date;
+        item.append(time);
+        const savedTopic = records.get(date);
+        if (savedTopic) item.append('｜' + savedTopic);
+        return item;
+      });
+      dateList.replaceChildren(...items);
+    }
+
+    loadRecords();
+    showDates();
+
+    document.querySelector('#check-in').addEventListener('click', () => {
+      const now = new Date();
+      const month = String(now.getMonth() + 1).padStart(2, '0');
+      const day = String(now.getDate()).padStart(2, '0');
+      const today = now.getFullYear() + '-' + month + '-' + day;
+
+      loadRecords();
+      if (records.has(today)) {
+        showDates();
+        message.textContent = '今天已經打卡了。';
+        return;
+      }
+
+      records.set(today, topic.value);
+      showDates();
+
+      try {
+        const stored = [...records].map(([date, savedTopic]) => ({ date, topic: savedTopic }));
+        localStorage.setItem(storageKey, JSON.stringify(stored));
+        message.textContent = '已記下今天的練習。';
+      } catch {
+        message.textContent = '已在頁面上記下今天的練習，重新整理後會清除。';
+      }
+    });
+  </script>
+</body>
+</html>
