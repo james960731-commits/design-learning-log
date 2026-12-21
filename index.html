@@ -40,6 +40,13 @@
       letter-spacing: 0.12em;
     }
 
+    .practice-topic {
+      display: block;
+      margin: 0.25rem 0 0.75rem;
+      padding: 0.4rem;
+      font: inherit;
+    }
+
     button {
       border: 0;
       border-radius: 0.5rem;
@@ -81,6 +88,14 @@
 
     <section>
       <h2>打卡紀錄</h2>
+      <label for="practice-topic">今天練了什麼？</label>
+      <select class="practice-topic" id="practice-topic">
+        <option value="">選擇練習內容（選填）</option>
+        <option value="片假名">片假名</option>
+        <option value="平假名">平假名</option>
+        <option value="自我介紹">自我介紹</option>
+        <option value="其他">其他</option>
+      </select>
       <button type="button" id="check-in">今天練習完成</button>
       <p id="check-in-message" role="status"></p>
       <ul id="check-in-dates"></ul>
@@ -90,33 +105,43 @@
     const storageKey = 'design-learning-log:practice-dates';
     const dateList = document.querySelector('#check-in-dates');
     const message = document.querySelector('#check-in-message');
-    const savedDates = new Set();
+    const topic = document.querySelector('#practice-topic');
+    const records = new Map();
+    const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 
-    try {
-      const storedDates = JSON.parse(localStorage.getItem(storageKey) || '[]');
-      if (Array.isArray(storedDates)) {
-        for (const date of storedDates) {
-          if (typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
-            savedDates.add(date);
-          }
+    function loadRecords() {
+      try {
+        const stored = JSON.parse(localStorage.getItem(storageKey) || '[]');
+        if (!Array.isArray(stored)) return;
+
+        for (const entry of stored) {
+          // Earlier versions stored the date as a string.
+          const date = typeof entry === 'string' ? entry : entry?.date;
+          if (typeof date !== 'string' || !datePattern.test(date)) continue;
+
+          const savedTopic = typeof entry?.topic === 'string' ? entry.topic : '';
+          records.set(date, savedTopic);
         }
+      } catch {
+        // The button still records dates on the page when storage is unavailable.
       }
-    } catch {
-      // The button still records dates on the page when storage is unavailable.
     }
 
     function showDates() {
-      const items = [...savedDates].sort().reverse().map((date) => {
+      const items = [...records.keys()].sort().reverse().map((date) => {
         const item = document.createElement('li');
         const time = document.createElement('time');
         time.dateTime = date;
         time.textContent = date;
         item.append(time);
+        const savedTopic = records.get(date);
+        if (savedTopic) item.append('｜' + savedTopic);
         return item;
       });
       dateList.replaceChildren(...items);
     }
 
+    loadRecords();
     showDates();
 
     document.querySelector('#check-in').addEventListener('click', () => {
@@ -125,16 +150,19 @@
       const day = String(now.getDate()).padStart(2, '0');
       const today = now.getFullYear() + '-' + month + '-' + day;
 
-      if (savedDates.has(today)) {
+      loadRecords();
+      if (records.has(today)) {
+        showDates();
         message.textContent = '今天已經打卡了。';
         return;
       }
 
-      savedDates.add(today);
+      records.set(today, topic.value);
       showDates();
 
       try {
-        localStorage.setItem(storageKey, JSON.stringify([...savedDates]));
+        const stored = [...records].map(([date, savedTopic]) => ({ date, topic: savedTopic }));
+        localStorage.setItem(storageKey, JSON.stringify(stored));
         message.textContent = '已記下今天的練習。';
       } catch {
         message.textContent = '已在頁面上記下今天的練習，重新整理後會清除。';
