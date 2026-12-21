@@ -37,6 +37,18 @@
       line-height: 1.2;
     }
 
+    .progress {
+      margin-top: 1rem;
+    }
+
+    progress {
+      display: block;
+      width: min(100%, 20rem);
+      height: 0.75rem;
+      margin-top: 0.3rem;
+      accent-color: #18574a;
+    }
+
     .practice {
       margin-top: 1.5rem;
       padding: clamp(1rem, 5vw, 1.75rem);
@@ -115,6 +127,10 @@
   <main>
     <header>
       <h1>日文五十音｜第一次練習</h1>
+      <div class="progress">
+        <label id="progress-label" for="progress-bar">本輪完成 0 / 5 題</label>
+        <progress id="progress-bar" value="0" max="5"></progress>
+      </div>
     </header>
 
     <section class="practice" aria-labelledby="practice-heading">
@@ -149,7 +165,14 @@
     const answers = document.querySelectorAll('.answers button');
     const feedback = document.querySelector('#feedback');
     const advance = document.querySelector('#advance');
+    const progressBar = document.querySelector('#progress-bar');
+    const progressLabel = document.querySelector('#progress-label');
     let questionIndex = 0;
+
+    function showProgress(completed) {
+      progressBar.value = completed;
+      progressLabel.textContent = '本輪完成 ' + completed + ' / ' + questions.length + ' 題';
+    }
 
     for (const answer of answers) {
       answer.addEventListener('click', () => {
@@ -162,6 +185,7 @@
 
         answer.dataset.result = 'correct';
         feedback.textContent = '答對了！' + current.kana + ' 念作 ' + current.reading + '。';
+        showProgress(questionIndex + 1);
         for (const option of answers) option.disabled = true;
         advance.textContent = questionIndex === questions.length - 1 ? '完成練習' : '下一題';
         advance.hidden = false;
@@ -172,6 +196,7 @@
     advance.addEventListener('click', () => {
       if (questionIndex === questions.length) {
         questionIndex = 0;
+        showProgress(0);
       } else {
         questionIndex += 1;
       }
